@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { Message } from 'telegraf/typings/core/types/typegram';
 import { adminId, telegramToken } from '../config/telegram';
 import { startText } from './actions/start';
@@ -5,38 +6,48 @@ import { TextController } from './controller/TextController';
 
 import { Telegraf, Context } from 'telegraf';
 import schedule from 'node-schedule';
-import { getHoursRate } from './actions/getHoursRate';
-import { getDailyRate } from './actions/getDailyRate';
 import { closeBrowser } from './helpers/parsePage';
+import { runDailyRate, runHoursRate } from './helpers/safeJobs';
+
+process.on('unhandledRejection', (reason) => {
+  console.error('Unhandled rejection:', reason);
+});
 
 const bot = new Telegraf(telegramToken);
+
+bot.catch((error, ctx) => {
+  console.error(`Error while handling update ${ctx.update.update_id}:`, error);
+});
 
 const rebootMessage = async () => {
   await bot.telegram.sendMessage(adminId, `Перезапуск`);
 };
 
-rebootMessage();
+rebootMessage().catch((error) =>
+  console.error('Failed to send reboot message:', error)
+);
 
-//daily
-schedule.scheduleJob('59 6 * * *', () => getDailyRate(bot));
+schedule.scheduleJob('59 6 * * *', () => runDailyRate(bot));
 
-// //hours
 schedule.scheduleJob('0 4,8,10,12,14,16,18,20,22 * * *', () =>
-  getHoursRate(bot)
+  runHoursRate(bot)
 );
 
 bot.start(async (ctx: Context) => {
-  startText(ctx);
+  await startText(ctx);
 });
 
 bot.on('text', async (ctx: Context) => {
   const userId = ctx.from?.id;
   const message = ctx.message as Message.TextMessage;
   const userText = message.text;
-  if (userId && userText) TextController(ctx, userText, bot);
+  if (userId && userText) void TextController(ctx, userText, bot);
 });
 
-bot.launch();
+bot.launch().catch((error) => {
+  console.error('Bot polling stopped with error:', error);
+  process.exit(1);
+});
 
 process.once('SIGINT', () => {
   console.log('Received SIGINT. Graceful shutdown...');
