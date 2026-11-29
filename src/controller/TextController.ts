@@ -1,43 +1,62 @@
 import { Update } from 'telegraf/typings/core/types/typegram';
+import { adminId } from '../../config/telegram';
 import { getBahtRate } from '../actions/getBahtRate';
-import { getDailyRate } from '../actions/getDailyRate';
 import { getDollarRate } from '../actions/getDollarRate';
 import { getEuroRate } from '../actions/getEuroRate';
-import { getHoursRate } from '../actions/getHoursRate';
 import { getPoundRate } from '../actions/getPoundRate';
 import { getRubRate } from '../actions/getRubRate';
 import { getTengeRate } from '../actions/getTengeRate';
+import { runDailyRate, runHoursRate } from '../helpers/safeJobs';
 import { Context, Telegraf } from 'telegraf';
 
-export const TextController = (
+const isAdmin = (ctx: Context) => String(ctx.from?.id) === String(adminId);
+
+const replyWithRate = async (
+  ctx: Context,
+  button: string,
+  action: (ctx: Context) => Promise<void>
+) => {
+  try {
+    await action(ctx);
+  } catch (error) {
+    console.error(`Rate request "${button}" failed:`, error);
+    await ctx
+      .reply('Не удалось получить курс, попробуйте позже')
+      .catch((replyError) =>
+        console.error('Failed to send error reply:', replyError)
+      );
+  }
+};
+
+export const TextController = async (
   ctx: Context,
   userText: string,
   bot: Telegraf<Context<Update>>
 ) => {
   switch (userText) {
     case '₸':
-      getTengeRate(ctx);
+      await replyWithRate(ctx, userText, getTengeRate);
       break;
     case '₽':
-      getRubRate(ctx);
+      await replyWithRate(ctx, userText, getRubRate);
       break;
     case '$':
-      getDollarRate(ctx);
+      await replyWithRate(ctx, userText, getDollarRate);
       break;
     case '€':
-      getEuroRate(ctx);
+      await replyWithRate(ctx, userText, getEuroRate);
       break;
     case '£':
-      getPoundRate(ctx);
+      await replyWithRate(ctx, userText, getPoundRate);
       break;
     case '฿':
-      getBahtRate(ctx);
+      await replyWithRate(ctx, userText, getBahtRate);
       break;
     case 'daily':
-      getDailyRate(bot);
+      if (isAdmin(ctx)) await runDailyRate(bot);
       break;
     case 'hours':
-      getHoursRate(bot);
+      if (isAdmin(ctx)) await runHoursRate(bot);
       break;
     default:
       break;

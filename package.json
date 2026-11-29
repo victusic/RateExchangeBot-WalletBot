@@ -2,15 +2,16 @@
   "name": "birthdaybot2.0",
   "version": "1.0.0",
   "description": "tg bot",
-  "main": "dist/index.js",
+  "main": "dist/src/index.js",
   "scripts": {
     "dev": "nodemon --exec ts-node ./src/index.ts",
-    "start": "ts-node ./src/index.ts",
+    "start": "node ./dist/src/index.js",
     "build": "tsc"
   },
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "dotenv": "^18.0.10",
     "node-schedule": "^2.1.1",
     "puppeteer": "^24.10.1",
     "puppeteer-extra": "^3.3.6",
